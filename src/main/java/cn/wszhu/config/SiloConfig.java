@@ -14,6 +14,7 @@ public class SiloConfig {
     private String accessKey;
     private String secretKey;
     private String bucketName;
+    private String avatarBucketName;
     /** 预签名链接有效期，单位秒 */
     private Long preSignExpireSeconds = 3600L;
 

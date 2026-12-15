@@ -1,12 +1,11 @@
 package cn.wszhu.controller;
 
 import cn.wszhu.controller.req.AccountRegisterReq;
+import cn.wszhu.service.AccountService;
 import cn.wszhu.util.JsonData;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/account/v1")
@@ -26,7 +25,16 @@ public class AccountController {
     }
 
 
+    /**
+     * 头像上传接口
+     */
+    @PostMapping("upload_avatar")
+    public JsonData uploadAvatar(@RequestParam("file") MultipartFile file){
 
+        String url = accountService.uploadAvatar(file);
+
+        return JsonData.buildSuccess(url);
+    }
 
 
 }
