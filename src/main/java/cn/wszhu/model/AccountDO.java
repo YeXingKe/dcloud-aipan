@@ -15,7 +15,7 @@ import lombok.Setter;
  * <p>
  * 用户信息表
  * </p>
- *
+ * AccountMapper 只操作这个类，不操作 AccountDTO
  * @author mason
  * @since 2026-12-15
  */
@@ -28,7 +28,7 @@ public class AccountDO implements Serializable {
     private static final long serialVersionUID = 1L;
 
     @Schema(description = "ID")
-      @TableId(value = "id", type = IdType.ASSIGN_ID)
+    @TableId(value = "id", type = IdType.ASSIGN_ID)
     private Long id;
 
     @Schema(description = "用户名")

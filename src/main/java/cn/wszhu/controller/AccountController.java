@@ -1,8 +1,12 @@
 package cn.wszhu.controller;
 
+import cn.wszhu.controller.req.AccountLoginReq;
 import cn.wszhu.controller.req.AccountRegisterReq;
+import cn.wszhu.dto.AccountDTO;
+import cn.wszhu.interceptor.LoginInterceptor;
 import cn.wszhu.service.AccountService;
 import cn.wszhu.util.JsonData;
+import cn.wszhu.util.JwtUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -36,5 +40,30 @@ public class AccountController {
         return JsonData.buildSuccess(url);
     }
 
+
+    /**
+     * 登录模块
+     */
+    @PostMapping("login")
+    public JsonData login(@RequestBody AccountLoginReq req){
+
+        AccountDTO accountDTO = accountService.login(req);
+
+        //生成token jwt ssm  一般前端存储在localStorage里面，或 sessionStorage里面
+        String token = JwtUtil.geneLoginJWT(accountDTO);
+
+        return JsonData.buildSuccess(token);
+    }
+
+    /**
+     * 获取用户详情接口
+     */
+    @GetMapping("detail")
+    public JsonData detail(){
+
+        AccountDTO accountDTO = accountService.queryDetail(LoginInterceptor.threadLocal.get().getId());
+
+        return JsonData.buildSuccess(accountDTO);
+    }
 
 }

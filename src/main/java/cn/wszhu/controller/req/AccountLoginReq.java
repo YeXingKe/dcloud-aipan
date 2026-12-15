@@ -1,0 +1,20 @@
+package cn.wszhu.controller.req;
+
+import lombok.Data;
+
+@Data
+public class AccountLoginReq {
+
+
+    /**
+     * 密码
+     */
+    private String password;
+
+    /**
+     * 手机号
+     */
+    private String phone;
+
+
+}
