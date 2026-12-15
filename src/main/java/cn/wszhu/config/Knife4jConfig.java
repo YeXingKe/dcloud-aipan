@@ -16,7 +16,7 @@ public class Knife4jConfig {
     public OpenAPI customOpenAPI() {
         return new OpenAPI()
                 .info(new Info()
-                        .title("⼩滴课堂AI⽹盘系统 API")
+                        .title("AI⽹盘系统 API")
                         .version("1.0")
                         .description("AI⽹盘系统")
                         .termsOfService("http://www.wszhu.cn")
