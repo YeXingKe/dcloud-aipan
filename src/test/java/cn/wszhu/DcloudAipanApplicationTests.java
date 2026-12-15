@@ -1,4 +1,4 @@
-package cn.wszhu.dcloud_aipan;
+package cn.wszhu;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;

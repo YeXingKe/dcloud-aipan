@@ -37,7 +37,7 @@ public class JsonUtil {
     }
     /**
      * 对象转为Json字符串
-     * @param data
+     * @param obj
      * @return
      */
     public static String obj2Json(Object obj) {
@@ -51,8 +51,8 @@ public class JsonUtil {
     }
     /**
      * json字符串转为对象
-     * @param str
-     * @param valueType
+     * @param jsonStr
+     * @param beanType
      * @return
      */
     public static <T> T json2Obj(String jsonStr, Class<T> beanType) {
