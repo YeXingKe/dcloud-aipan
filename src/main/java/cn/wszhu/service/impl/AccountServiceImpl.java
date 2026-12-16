@@ -74,7 +74,7 @@ public class AccountServiceImpl implements AccountService {
 
         //加密密码
         String digestAsHex = DigestUtils.md5DigestAsHex((AccountConfig.ACCOUNT_SALT + req.getPassword()).getBytes());
-//        accountDO.setPassword(digestAsHex);
+        accountDO.setPassword(digestAsHex);
         accountDO.setRole(AccountRoleEnum.COMMON.name());
         accountMapper.insert(accountDO);
 
