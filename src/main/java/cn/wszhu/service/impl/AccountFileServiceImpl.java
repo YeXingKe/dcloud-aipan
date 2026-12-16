@@ -1,10 +1,9 @@
 package cn.wszhu.service.impl;
 
+import cn.hutool.core.util.IdUtil;
 import cn.wszhu.component.StoreEngine;
 import cn.wszhu.config.SiloConfig;
-import cn.wszhu.controller.req.FileUpdateReq;
-import cn.wszhu.controller.req.FileUploadReq;
-import cn.wszhu.controller.req.FolderCreateReq;
+import cn.wszhu.controller.req.*;
 import cn.wszhu.dto.AccountFileDTO;
 import cn.wszhu.dto.FolderTreeNodeDTO;
 import cn.wszhu.enums.BizCodeEnum;
@@ -13,12 +12,15 @@ import cn.wszhu.enums.FolderFlagEnum;
 import cn.wszhu.exception.BizException;
 import cn.wszhu.mapper.AccountFileMapper;
 import cn.wszhu.mapper.FileMapper;
+import cn.wszhu.mapper.StorageMapper;
 import cn.wszhu.model.AccountFileDO;
 import cn.wszhu.model.FileDO;
+import cn.wszhu.model.StorageDO;
 import cn.wszhu.service.AccountFileService;
 import cn.wszhu.util.CommonUtil;
 import cn.wszhu.util.SpringBeanUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -47,6 +49,8 @@ public class AccountFileServiceImpl implements AccountFileService {
     @Autowired
     private FileMapper fileMapper;
 
+    @Autowired
+    private StorageMapper storageMapper;
     /**
      * 列出文件
      * @param accountId
@@ -244,6 +248,24 @@ public class AccountFileServiceImpl implements AccountFileService {
     }
 
     /**
+     * 检查存储空间和更新存储空间
+     * @param accountId
+     * @param fileSize
+     * @return
+     */
+    private boolean checkAndUpdateCapacity(Long accountId, Long fileSize) {
+        StorageDO storageDO = storageMapper.selectOne(new QueryWrapper<StorageDO>().eq("account_id", accountId));
+        Long totalSize = storageDO.getTotalSize();
+        if(storageDO.getUsedSize() + fileSize <= totalSize){
+            storageDO.setUsedSize(storageDO.getUsedSize() + fileSize);
+            storageMapper.updateById(storageDO);
+            return true;
+        }else {
+            return false;
+        }
+    }
+
+    /**
      * 文件上传
      * 1、上传到存储引擎
      * 2、保存文件关系
@@ -252,11 +274,16 @@ public class AccountFileServiceImpl implements AccountFileService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void fileUpload(FileUploadReq req) {
-        //上传到存储引擎
-        String storeFileObjectKey = storeFile(req);
+        boolean storageEnough = checkAndUpdateCapacity(req.getAccountId(),req.getFileSize());
+        if(storageEnough){
+            //上传到存储引擎
+            String storeFileObjectKey = storeFile(req);
 
-        //保存文件关系 + 保存账号和文件的关系
-        saveFileAndAccountFile( req,storeFileObjectKey);
+            //保存文件关系 + 保存账号和文件的关系
+            saveFileAndAccountFile( req,storeFileObjectKey);
+        }else {
+            throw new BizException(BizCodeEnum.FILE_STORAGE_NOT_ENOUGH);
+        }
     }
 
     /**
@@ -347,6 +374,247 @@ public class AccountFileServiceImpl implements AccountFileService {
                 throw new BizException(BizCodeEnum.FILE_NOT_EXISTS);
             }
         }
+
+    }
+
+    /**
+     * 批量移动文件
+     * 1、检查被移动的文件ID是否合法
+     * 2、检查目标文件夹ID是否合法
+     * 3、批量移动文件到目标文件夹（重复名称处理）
+     *
+     * @param req
+     */
+    @Override
+    public void moveBatch(FileBatchReq req) {
+
+        // 检查被移动的文件ID是否合法
+        List<AccountFileDO> accountFileDOList =  checkFileIdLegal(req.getFileIds(),req.getAccountId());
+
+        //检查目标文件夹ID是否合法,包括子文件夹
+        checkTargetParentIdLegal(req);
+
+        //批量移动文件到目标文件夹（重复名称处理）
+        accountFileDOList.forEach(this::processFileNameDuplicate);
+
+        //更新文件或者文件夹的parent_id为目标文件夹的ID
+        UpdateWrapper<AccountFileDO> updateWrapper = new UpdateWrapper<>();
+        updateWrapper.in("id",req.getFileIds())
+                .set("parent_id",req.getTargetParentId());
+        int updateCount = accountFileMapper.update(null, updateWrapper);
+        if(updateCount!=req.getFileIds().size()){
+            throw new BizException(BizCodeEnum.FILE_BATCH_UPDATE_ERROR);
+        }
+
+    }
+
+    /**
+     * 检查目标文件夹ID是否合法,包括子文件夹
+     * 1、目标的文件ID不能是文件
+     * 2、要操作的文件列表不能包括目标文件ID
+     * @param req
+     */
+    private void checkTargetParentIdLegal(FileBatchReq req) {
+        //目标的文件ID不能是文件
+        AccountFileDO targetAccountFileDO = accountFileMapper.selectOne(new QueryWrapper<AccountFileDO>()
+                .eq("id", req.getTargetParentId())
+                .eq("is_dir", FolderFlagEnum.YES.getCode())
+                .eq("account_id", req.getAccountId()));
+        if(targetAccountFileDO == null){
+            log.error("目标文件ID不是文件，需要是文件夹，targetParentId={}", req.getTargetParentId());
+            throw new BizException(BizCodeEnum.FILE_TARGET_PARENT_ILLEGAL);
+        }
+
+        /**
+         * 要操作的文件列表不能包括目标文件ID
+         * 思路
+         * 1、查询批量操作的文件夹和文件夹，递归处理
+         * 2、判断是否在里面
+         */
+        List<AccountFileDO> prepareAccountFileDOList = accountFileMapper.selectList(new QueryWrapper<AccountFileDO>()
+                .in("id", req.getFileIds())
+                .eq("account_id", req.getAccountId()));
+
+        //定义一个容器，存储全部文件夹，包括子文件夹
+        List<AccountFileDO> allAccountFileDOList = new ArrayList<>();
+        //递归查找全部子文件夹
+        findAllAccountFileDOWithRecur(allAccountFileDOList,prepareAccountFileDOList,false);
+
+        //判断是否在里面
+        if(allAccountFileDOList.stream().anyMatch(accountFileDO -> Objects.equals(accountFileDO.getId(), req.getTargetParentId()))){
+            log.error("目标文件ID不能是文件，需要是文件夹，targetParentId={}", req.getTargetParentId());
+            throw new BizException(BizCodeEnum.FILE_TARGET_PARENT_ILLEGAL);
+        }
+
+    }
+
+    /**
+     * 递归查找
+     * @param allAccountFileDOList 容器存储查询到到全部文件或者文件夹
+     * @param prepareAccountFileDOList 待查询的文件和文件夹
+     * @param onlyFolder 控制是否只存储文件
+     */
+    private void findAllAccountFileDOWithRecur(List<AccountFileDO> allAccountFileDOList, List<AccountFileDO> prepareAccountFileDOList, boolean onlyFolder) {
+
+        for(AccountFileDO accountFileDO : prepareAccountFileDOList){
+            if(Objects.equals(accountFileDO.getIsDir(), FolderFlagEnum.YES.getCode())){
+                //递归查找
+                List<AccountFileDO> childAccountFileDOList = accountFileMapper.selectList(new QueryWrapper<AccountFileDO>()
+                        .eq("parent_id", accountFileDO.getId()));
+                findAllAccountFileDOWithRecur(allAccountFileDOList,childAccountFileDOList,onlyFolder);
+            }
+
+            //如果通过onlyFolder是true,只存储文件夹到allAccountFileDOList，否则都存储到allAccountFileDOList
+            if(!onlyFolder || Objects.equals(accountFileDO.getIsDir(), FolderFlagEnum.YES.getCode())){
+                allAccountFileDOList.add(accountFileDO);
+            }
+        }
+    }
+
+    /**
+     * 检查被移动的文件ID是否合法
+     * @param fileIds
+     * @param accountId
+     * @return
+     */
+    private List<AccountFileDO> checkFileIdLegal(List<Long> fileIds, Long accountId) {
+
+        List<AccountFileDO> accountFileDOList = accountFileMapper
+                .selectList(new QueryWrapper<AccountFileDO>().in("id", fileIds).eq("account_id", accountId));
+
+        if(accountFileDOList.size()!=fileIds.size()){
+            log.error("文件ID数量不合法,ids={}", fileIds);
+            throw new BizException(BizCodeEnum.FILE_BATCH_UPDATE_ERROR);
+        }
+        //进一步完善的话，可以加个set，防止重复元素
+
+        return accountFileDOList;
+    }
+
+    /**
+     * * 检查被转移的文件ID是否合法
+     * * 检查目标文件夹ID是否合法
+     * * 执行拷贝，递归查找【差异点，ID是全新的】
+     * * 计算存储空间大小，检查是否足够【差异点，空间需要检查】
+     * * 存储相关记录
+     * @param req
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void copyBatch(FileBatchReq req) {
+
+        //检查被转移的文件ID是否合法
+        List<AccountFileDO> accountFileDOList = checkFileIdLegal(req.getFileIds(), req.getAccountId());
+
+        //检查目标文件夹ID是否合法
+        checkTargetParentIdLegal(req);
+
+        //执行拷贝，递归查找【差异点，ID是全新的】
+        List<AccountFileDO> newAccountFileDOList = findBatchCopyFileWithRecur(accountFileDOList, req.getTargetParentId());
+
+        //计算存储空间大小，检查是否足够【差异点，空间需要检查】
+        long totalFileSize = newAccountFileDOList.stream().filter(file -> file.getIsDir().equals(FolderFlagEnum.NO.getCode()))
+                .mapToLong(AccountFileDO::getFileSize).sum();
+        if(!checkAndUpdateCapacity(req.getAccountId(),totalFileSize)){
+            throw new BizException(BizCodeEnum.FILE_STORAGE_NOT_ENOUGH);
+        }
+        //存储
+        accountFileMapper.insertFileBatch(newAccountFileDOList);
+
+
+    }
+
+    /**
+     * 包括递归处理，生成新的ID
+     * @param accountFileDOList
+     * @param targetParentId
+     * @return
+     */
+    private List<AccountFileDO> findBatchCopyFileWithRecur(List<AccountFileDO> accountFileDOList, Long targetParentId) {
+        List<AccountFileDO> newAccountFileDOList = new ArrayList<>();
+
+        accountFileDOList.forEach(accountFileDO -> doCopyChildRecord(newAccountFileDOList,accountFileDO,targetParentId));
+
+        return newAccountFileDOList;
+    }
+
+    /**
+     * 递归处理，包括子文件夹
+     * @param newAccountFileDOList
+     * @param accountFileDO
+     * @param targetParentId
+     */
+    private void doCopyChildRecord(List<AccountFileDO> newAccountFileDOList, AccountFileDO accountFileDO, Long targetParentId) {
+        //保存旧的ID，方便查找子文件夹
+        Long oldAccountFileId = accountFileDO.getId();
+        //创建新记录
+        accountFileDO.setId(IdUtil.getSnowflakeNextId());
+        accountFileDO.setParentId(targetParentId);
+        accountFileDO.setGmtModified(null);
+        accountFileDO.setGmtCreate(null);
+
+        //处理重复文件夹
+        processFileNameDuplicate(accountFileDO);
+
+        //纳入容器存储
+        newAccountFileDOList.add(accountFileDO);
+
+        //判断是文件还是文件夹，递归处理
+        if(Objects.equals(accountFileDO.getIsDir(), FolderFlagEnum.YES.getCode())){
+            //继续获取子文件夹列表
+            List<AccountFileDO> childAccountFileDOList = findChildAccountFile(accountFileDO.getAccountId(),oldAccountFileId);
+            if(CollectionUtils.isEmpty(childAccountFileDOList)){
+                return;
+            }
+            //递归处理
+            childAccountFileDOList
+                    .forEach(childAccountFileDO -> doCopyChildRecord(newAccountFileDOList,childAccountFileDO,accountFileDO.getId()));
+        }
+    }
+
+    /**
+     * 查找文件记录，只查询下一级，不递归
+     * @param accountId
+     * @param parentId
+     * @return
+     */
+    private List<AccountFileDO> findChildAccountFile(Long accountId, Long parentId) {
+        return accountFileMapper.selectList(new QueryWrapper<AccountFileDO>()
+                .eq("account_id", accountId).eq("parent_id", parentId));
+    }
+
+
+    /**
+     * 文件的批量删除
+     * 步骤一：检查是否满足：1、文件ID数量是否合法，2、文件是否属于当前用户
+     * 步骤二：判断文件是否是文件夹，文件夹的话需要递归获取里面子文件ID，然后进行批量删除
+     * 步骤三：需要更新账号存储空间使用情况
+     * 步骤四：批量删除账号映射文件，考虑回收站如何设计
+     * @param req
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void delBatch(FileDelReq req) {
+        //步骤一：检查是否满足：1、文件ID数量是否合法，2、文件是否属于当前用户
+        List<AccountFileDO> accountFileDOList = checkFileIdLegal(req.getFileIds(), req.getAccountId());
+
+        //步骤二：判断文件是否是文件夹，文件夹的话需要递归获取里面子文件ID，然后进行批量删除
+        List<AccountFileDO> storeAccountFileDOList = new ArrayList<>();
+        findAllAccountFileDOWithRecur(storeAccountFileDOList, accountFileDOList, false);
+
+        //拿到全部文件ID列表
+        List<Long> allFileIdList = storeAccountFileDOList.stream().map(AccountFileDO::getId).collect(Collectors.toList());
+
+        //步骤三：需要更新账号存储空间使用情况 可以加个分布式锁，redission 作业，提示可以用account_id锁粒度
+        long allFileSize = storeAccountFileDOList.stream()
+                .filter(file -> file.getIsDir().equals(FolderFlagEnum.NO.getCode()))
+                .mapToLong(AccountFileDO::getFileSize).sum();
+        StorageDO storageDO = storageMapper.selectOne(new QueryWrapper<StorageDO>().eq("account_id", req.getAccountId()));
+        storageDO.setUsedSize(storageDO.getUsedSize() - allFileSize);
+        storageMapper.updateById(storageDO);
+
+        // 步骤四：批量删除账号映射文件，考虑回收站如何设计
+        accountFileMapper.deleteBatchIds(allFileIdList);
 
     }
 }

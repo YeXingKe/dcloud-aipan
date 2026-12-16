@@ -1,14 +1,13 @@
 package cn.wszhu.controller;
 
-import cn.wszhu.controller.req.FileUpdateReq;
-import cn.wszhu.controller.req.FileUploadReq;
-import cn.wszhu.controller.req.FolderCreateReq;
+import cn.wszhu.controller.req.*;
 import cn.wszhu.dto.AccountFileDTO;
 import cn.wszhu.dto.FolderTreeNodeDTO;
 import cn.wszhu.interceptor.LoginInterceptor;
 import cn.wszhu.service.AccountFileService;
 import cn.wszhu.util.JsonData;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -77,4 +76,41 @@ public class AccountFileController {
         accountFileService.fileUpload(req);
         return JsonData.buildSuccess();
     }
+
+    /**
+     * 文件批量移动
+     */
+    @PostMapping("move_batch")
+    @Operation(summary = "文件批量移动", description = "文件批量移动")
+    public JsonData moveBatch(
+            @Parameter(description = "文件批量移动请求对象", required = true) @RequestBody FileBatchReq req) {
+        req.setAccountId(LoginInterceptor.threadLocal.get().getId());
+        accountFileService.moveBatch(req);
+        return JsonData.buildSuccess();
+    }
+
+    /**
+     * 文件批量删除
+     */
+    @PostMapping("del_batch")
+    public JsonData delBatch(@RequestBody FileDelReq req) {
+        req.setAccountId(LoginInterceptor.threadLocal.get().getId());
+
+        accountFileService.delBatch(req);
+
+        return JsonData.buildSuccess();
+    }
+
+    /**
+     * 文件复制接口
+     */
+    @PostMapping("copy_batch")
+    @Operation(summary = "文件批量复制", description = "文件批量复制")
+    public JsonData copyBatch(
+            @Parameter(description = "文件批量复制请求对象", required = true) @RequestBody FileBatchReq req) {
+        req.setAccountId(LoginInterceptor.threadLocal.get().getId());
+        accountFileService.copyBatch(req);
+        return JsonData.buildSuccess();
+    }
+
 }

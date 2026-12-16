@@ -1,8 +1,6 @@
 package cn.wszhu.service;
 
-import cn.wszhu.controller.req.FileUpdateReq;
-import cn.wszhu.controller.req.FileUploadReq;
-import cn.wszhu.controller.req.FolderCreateReq;
+import cn.wszhu.controller.req.*;
 import cn.wszhu.dto.AccountFileDTO;
 import cn.wszhu.dto.FolderTreeNodeDTO;
 
@@ -50,4 +48,24 @@ public interface AccountFileService {
      * @param req
      */
     void fileUpload(FileUploadReq req);
+
+    /**
+     * 批量移动目标文件夹
+     * @param req
+     */
+    void moveBatch(FileBatchReq req);
+
+
+    /**
+     * 文件的批量删除
+     * @param req
+     */
+    void delBatch(FileDelReq req);
+
+
+    /**
+     * 文件复制
+     * @param req
+     */
+    void copyBatch(FileBatchReq req);
 }
