@@ -8,6 +8,7 @@ import cn.wszhu.service.AccountFileService;
 import cn.wszhu.util.JsonData;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -15,7 +16,9 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/file/v1")
+@Tag(name = "文件管理接口", description = "提供文件和文件夹的管理功能")
 public class AccountFileController {
+
 
     @Autowired
     private AccountFileService accountFileService;
@@ -113,4 +116,14 @@ public class AccountFileController {
         return JsonData.buildSuccess();
     }
 
+
+    /**
+     * 文件秒传接口, true就是文件秒传成功，false失败，需要重新调用上传接口
+     */
+    @PostMapping("second_upload")
+    public JsonData secondUpload(@RequestBody FileSecondUploadReq req) {
+        req.setAccountId(LoginInterceptor.threadLocal.get().getId());
+        Boolean flag = accountFileService.secondUpload(req);
+        return JsonData.buildSuccess(flag);
+    }
 }
