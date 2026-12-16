@@ -2,6 +2,7 @@ package cn.wszhu.util;
 
 import cn.wszhu.enums.BizCodeEnum;
 import com.alibaba.fastjson.JSON;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -9,18 +10,22 @@ import lombok.NoArgsConstructor;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
+@Schema(description = "统一响应结果")
 public class JsonData {
     /**
      * 状态码 0 表示成功
      */
+    @Schema(description = "状态码，0 表示成功", example = "0")
     private Integer code;
     /**
      * 数据
      */
+    @Schema(description = "数据")
     private Object data;
     /**
      * 描述
      */
+    @Schema(description = "描述信息")
     private String msg;
     /**
      * 获取远程调⽤数据
@@ -73,6 +78,7 @@ public class JsonData {
     public static JsonData buildResult(BizCodeEnum codeEnum){
         return JsonData.buildCodeAndMsg(codeEnum.getCode(),codeEnum.getMessage());
     }
+    @Schema(hidden = true)
     public boolean isSuccess(){
         return code == 0;
     }

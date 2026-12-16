@@ -13,7 +13,7 @@ import java.util.Date;
  */
 @Getter
 @Setter
-@Schema(name = "AccountDO", description = "用户信息")
+@Schema(name = "AccountDTO", description = "用户信息")
 @Builder
 @AllArgsConstructor
 @NoArgsConstructor
@@ -48,15 +48,18 @@ public class AccountDTO implements Serializable {
     /**
      * 根文件夹ID
      */
+    @Schema(description = "根文件夹ID")
     private Long rootFileId;
     /**
      * 根文件夹名称
      */
+    @Schema(description = "根文件夹名称")
     private String rootFileName;
 
     /**
      * 存储信息
      */
+    @Schema(description = "存储信息")
     private StorageDTO storageDTO;
 }
 

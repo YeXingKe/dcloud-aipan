@@ -5,6 +5,9 @@ import cn.wszhu.enums.BizCodeEnum;
 import cn.wszhu.exception.BizException;
 import cn.wszhu.util.CommonUtil;
 import cn.wszhu.util.JsonData;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.amazonaws.HttpMethod;
 import com.amazonaws.services.s3.AmazonS3;
 import com.amazonaws.services.s3.model.GeneratePresignedUrlRequest;
@@ -21,6 +24,7 @@ import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+@Tag(name = "测试模块", description = "Silo 文件存储上传测试")
 @RequestMapping("/api/v1")
 @RestController
 public class TestController {
@@ -36,8 +40,9 @@ public class TestController {
     /**
      * 上传文件到 Silo，并返回带过期时间的下载链接。
      */
+    @Operation(summary = "上传文件到 Silo", description = "上传文件到 Silo，并返回带过期时间的预签名下载链接")
     @PostMapping("/upload")
-    public JsonData upload(@RequestParam("file") MultipartFile file) {
+    public JsonData upload(@Parameter(description = "上传的文件") @RequestParam("file") MultipartFile file) {
         String originalFilename = file.getOriginalFilename();
         if (file.isEmpty() || originalFilename == null || !originalFilename.contains(".")) {
             throw new BizException(BizCodeEnum.FILE_TYPE_ERROR);

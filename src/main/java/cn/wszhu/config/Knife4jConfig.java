@@ -1,31 +1,62 @@
 package cn.wszhu.config;
 
 
+import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Contact;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.info.License;
+import io.swagger.v3.oas.models.security.SecurityScheme;
 import lombok.extern.slf4j.Slf4j;
+import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Slf4j
 @Configuration
 public class Knife4jConfig {
+
+    /**
+     * 认证方案名称，需登录的接口上使用 @SecurityRequirement(name = "token") 引用
+     */
+    public static final String TOKEN_SECURITY_SCHEME = "token";
+
     @Bean
     public OpenAPI customOpenAPI() {
         return new OpenAPI()
                 .info(new Info()
-                        .title("AI⽹盘系统 API")
+                        .title("AI网盘系统 API")
                         .version("1.0")
-                        .description("AI⽹盘系统")
+                        .description("""
+                                AI网盘系统接口文档。
+
+                                **作者：** mason
+
+                                **邮箱：** ws_zhu@foxmail.com
+
+                                **网站：** http://www.wszhu.cn
+                                """)
                         .termsOfService("http://www.wszhu.cn")
-                        .license(new License().name("Apache 2.0").url("http://www.wszhu.cn"))// 添加作者信息
+                        .license(new License().name("Apache 2.0").url("http://www.wszhu.cn"))
                         .contact(new Contact()
-                        .name("mason") // 替换为作者的名字
-                        .email("ws_zhu@foxmail.com") // 替换为作者的电⼦邮件
-//                        .url("https://xdclass.net") // 替换为作者的⽹站或个⼈资料链接
-        )
- ) ;
+                                .name("mason")
+                                .email("ws_zhu@foxmail.com")
+                                .url("http://www.wszhu.cn")))
+                // 全局认证配置，token 从请求头中获取，与 LoginInterceptor 保持一致
+                .components(new Components()
+                        .addSecuritySchemes(TOKEN_SECURITY_SCHEME, new SecurityScheme()
+                                .type(SecurityScheme.Type.APIKEY)
+                                .in(SecurityScheme.In.HEADER)
+                                .name("token")
+                                .description("登录接口返回的 JWT token，放入请求头 token 中")));
+    }
+
+    @Bean
+    public GroupedOpenApi defaultApi() {
+        return GroupedOpenApi.builder()
+                .group("default")
+                .displayName("AI网盘接口")
+                .packagesToScan("cn.wszhu.controller")
+                .build();
     }
 }

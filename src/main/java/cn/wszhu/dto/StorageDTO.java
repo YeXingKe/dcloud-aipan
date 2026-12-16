@@ -9,11 +9,12 @@ import java.util.Date;
 
 @Getter
 @Setter
-@Schema(name = "StorageDO", description = "存储信息表")
+@Schema(name = "StorageDTO", description = "存储信息")
 public class StorageDTO implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
+    @Schema(description = "ID")
     private Long id;
 
     @Schema(description = "所属用户")
