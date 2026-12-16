@@ -1,11 +1,14 @@
 package cn.wszhu.controller;
 
 import cn.wszhu.controller.req.FileUpdateReq;
+import cn.wszhu.controller.req.FileUploadReq;
 import cn.wszhu.controller.req.FolderCreateReq;
 import cn.wszhu.dto.AccountFileDTO;
+import cn.wszhu.dto.FolderTreeNodeDTO;
 import cn.wszhu.interceptor.LoginInterceptor;
 import cn.wszhu.service.AccountFileService;
 import cn.wszhu.util.JsonData;
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -53,6 +56,25 @@ public class AccountFileController {
         return JsonData.buildSuccess();
     }
 
+    /**
+     * 文件树接口
+     */
+    @GetMapping("/folder/tree")
+    @Operation(summary = "获取文件树", description = "获取文件和文件夹的树形结构")
+    public JsonData folderTree() {
+        Long accountId = LoginInterceptor.threadLocal.get().getId();
+        List<FolderTreeNodeDTO> list = accountFileService.folderTree(accountId);
+        return JsonData.buildSuccess(list);
+    }
 
-
+    /**
+     * 普通小文件上传接口
+     */
+    @PostMapping("upload")
+    @Operation(summary = "普通小文件上传", description = "普通小文件上传")
+    public JsonData upload(FileUploadReq req) {
+        req.setAccountId(LoginInterceptor.threadLocal.get().getId());
+        accountFileService.fileUpload(req);
+        return JsonData.buildSuccess();
+    }
 }

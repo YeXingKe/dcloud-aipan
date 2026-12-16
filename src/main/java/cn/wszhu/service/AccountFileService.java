@@ -1,8 +1,10 @@
 package cn.wszhu.service;
 
 import cn.wszhu.controller.req.FileUpdateReq;
+import cn.wszhu.controller.req.FileUploadReq;
 import cn.wszhu.controller.req.FolderCreateReq;
 import cn.wszhu.dto.AccountFileDTO;
+import cn.wszhu.dto.FolderTreeNodeDTO;
 
 import java.util.List;
 
@@ -26,4 +28,26 @@ public interface AccountFileService {
      * @param req
      */
     void renameFile(FileUpdateReq req);
+
+    /**
+     * 文件树接口
+     *
+     * @param accountId
+     * @return
+     */
+    List<FolderTreeNodeDTO> folderTree(Long accountId);
+
+    /**
+     * 文件树接口
+     *
+     * @param accountId
+     * @return
+     */
+    List<FolderTreeNodeDTO> folderTreeV2(Long accountId);
+
+    /**
+     * 普通小文件上传
+     * @param req
+     */
+    void fileUpload(FileUploadReq req);
 }
