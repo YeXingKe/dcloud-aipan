@@ -2,9 +2,11 @@ package cn.wszhu.controller;
 
 import cn.wszhu.controller.req.*;
 import cn.wszhu.dto.AccountFileDTO;
+import cn.wszhu.dto.FileChunkDTO;
 import cn.wszhu.dto.FolderTreeNodeDTO;
 import cn.wszhu.interceptor.LoginInterceptor;
 import cn.wszhu.service.AccountFileService;
+import cn.wszhu.service.FileChunkService;
 import cn.wszhu.util.JsonData;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -23,6 +25,8 @@ public class AccountFileController {
     @Autowired
     private AccountFileService accountFileService;
 
+    @Autowired
+    private FileChunkService fileChunkService;
 
     /**
      * 查询文件列表接口
@@ -125,5 +129,53 @@ public class AccountFileController {
         req.setAccountId(LoginInterceptor.threadLocal.get().getId());
         Boolean flag = accountFileService.secondUpload(req);
         return JsonData.buildSuccess(flag);
+    }
+
+    /**
+     * 1-创建分片上传任务
+     * 看你的剩余空间够不够放下这 12MB。不够就返回“存储空间不足”。
+     * 生成存储路径，例如 2026/12/19/a1b2c3d4.mp4。
+     * 根据后缀 .mp4 得到类型 video/mp4，写进对象元数据。
+     * 调用 Silo，申请一个分片任务，Silo 返回 uploadId。
+     * 计算分片数量：12582912 / 5242880 向上取整，得到 3。前两片各 5MB，最后一片是剩下的 2MB。
+     * 把任务插入 file_chunk，再返回给前端。
+     */
+    @PostMapping("init_file_chunk_task")
+    public JsonData initFileChunkTask(@RequestBody FileChunkInitTaskReq req) {
+        req.setAccountId(LoginInterceptor.threadLocal.get().getId());
+        FileChunkDTO fileChunkDTO = fileChunkService.initFileChunkTask(req);
+        return JsonData.buildSuccess(fileChunkDTO);
+    }
+
+    /**
+     * 2-获取分片上传地址，返回silo临时签名地址
+     */
+    @GetMapping("/get_file_chunk_upload_url/{identifier}/{partNumber}")
+    public JsonData getFileChunkUploadUrl(@PathVariable("identifier") String identifier
+            ,@PathVariable("partNumber") int partNumber){
+
+        Long accountId = LoginInterceptor.threadLocal.get().getId();
+        String url = fileChunkService.genPreSignUploadUrl(accountId, identifier, partNumber);
+        return JsonData.buildSuccess(url);
+    }
+
+    /**
+     * 3-合并分片
+     */
+    @PostMapping("merge_file_chunk")
+    public JsonData mergeFileChunk(@RequestBody FileChunkMergeReq req) {
+        req.setAccountId(LoginInterceptor.threadLocal.get().getId());
+        fileChunkService.mergeFileChunk(req);
+        return JsonData.buildSuccess();
+    }
+
+    /**
+     * 查询分片上传进度
+     */
+    @GetMapping("/chunk_upload_progress/{identifier}")
+    public JsonData getUploadProgress(@PathVariable("identifier") String identifier) {
+        Long accountId = LoginInterceptor.threadLocal.get().getId();
+        FileChunkDTO fileChunkDTO = fileChunkService.listFileChunk(accountId, identifier);
+        return JsonData.buildSuccess(fileChunkDTO);
     }
 }

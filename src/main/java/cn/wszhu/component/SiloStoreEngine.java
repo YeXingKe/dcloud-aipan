@@ -2,11 +2,9 @@ package cn.wszhu.component;
 
 import cn.wszhu.enums.BizCodeEnum;
 import cn.wszhu.exception.BizException;
+import com.amazonaws.HttpMethod;
 import com.amazonaws.services.s3.AmazonS3Client;
-import com.amazonaws.services.s3.model.Bucket;
-import com.amazonaws.services.s3.model.ObjectMetadata;
-import com.amazonaws.services.s3.model.S3Object;
-import com.amazonaws.services.s3.model.S3ObjectSummary;
+import com.amazonaws.services.s3.model.*;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
@@ -16,6 +14,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.File;
 import java.io.InputStream;
+import java.net.URL;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -230,6 +229,85 @@ public class SiloStoreEngine implements StoreEngine {
         });
     }
 
+    /**
+     * 列出分片上传的分片。
+     * @param bucketName 存储桶名称
+     * @param objectKey 对象名称
+     * @param uploadId 分片上传ID
+     * @return
+     */
+    @Override
+    public PartListing listMultipart(String bucketName, String objectKey, String uploadId) {
+        try {
+            ListPartsRequest request = new ListPartsRequest(bucketName, objectKey, uploadId);
+            return amazonS3Client.listParts(request);
+        } catch (Exception e) {
+            log.error("errorMsg={}", e);
+            return null;
+        }
+    }
+
+    /**
+     * 初始化分片上传任务。
+     * @param bucketName 存储桶名称
+     * @param objectKey 对象名称
+     * @param metadata 对象元数据
+     * @return
+     */
+    @Override
+    public InitiateMultipartUploadResult initMultipartUploadTask(String bucketName, String objectKey, ObjectMetadata metadata) {
+        try {
+            InitiateMultipartUploadRequest request = new InitiateMultipartUploadRequest(bucketName, objectKey, metadata);
+            return amazonS3Client.initiateMultipartUpload(request);
+        } catch (Exception e) {
+            log.error("errorMsg={}", e);
+            return null;
+        }
+    }
+
+    /**
+     * 生成预签名URL。
+     * @param bucketName 存储桶名称
+     * @param objectKey 对象名称
+     * @param httpMethod HTTP方法
+     * @param expiration 过期时间
+     * @param params 请求参数
+     * @return
+     */
+    @Override
+    public URL genePreSignedUrl(String bucketName, String objectKey, HttpMethod httpMethod, Date expiration, Map<String, Object> params) {
+        try {
+            GeneratePresignedUrlRequest genePreSignedUrlReq =
+                    new GeneratePresignedUrlRequest(bucketName, objectKey, httpMethod)
+                            .withExpiration(expiration);
+            //遍历params作为参数加到genePreSignedUrlReq里面，比如 添加上传ID和分片编号作为请求参数
+            //genePreSignedUrlReq.addRequestParameter("uploadId", uploadId);
+            //genePreSignedUrlReq.addRequestParameter("partNumber", String.valueOf(i));
+            for (Map.Entry<String, Object> entry : params.entrySet()) {
+                genePreSignedUrlReq.addRequestParameter(entry.getKey(), String.valueOf(entry.getValue()));
+            }
+            // 生成并获取预签名URL
+            return amazonS3Client.generatePresignedUrl(genePreSignedUrlReq);
+        } catch (Exception e) {
+            log.error("errorMsg={}", e);
+            return null;
+        }
+    }
+
+    /**
+     * 合并分片上传的分片。
+     * @param bucketName 存储桶名称
+     * @param objectKey 对象名称
+     * @param uploadId 分片上传ID
+     * @param partETags 分片ETags
+     * @return
+     */
+    @Override
+    public CompleteMultipartUploadResult mergeChunks(String bucketName, String objectKey, String uploadId, List<PartETag> partETags) {
+        CompleteMultipartUploadRequest request = new CompleteMultipartUploadRequest(bucketName, objectKey, uploadId, partETags);
+        return amazonS3Client.completeMultipartUpload(request);
+
+    }
     /**
      * 统一执行 Silo 操作，异常统一记录日志并包装为 BizException 抛出。
      *
