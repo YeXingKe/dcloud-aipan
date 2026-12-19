@@ -3,6 +3,7 @@ package cn.wszhu.service;
 import cn.wszhu.controller.req.*;
 import cn.wszhu.dto.AccountFileDTO;
 import cn.wszhu.dto.FolderTreeNodeDTO;
+import cn.wszhu.model.AccountFileDO;
 
 import java.util.List;
 
@@ -82,4 +83,12 @@ public interface AccountFileService {
      * @param storeFileObjectKey
      */
     void saveFileAndAccountFile(FileUploadReq req, String storeFileObjectKey);
+
+    /**
+     * 检查文件id是否合法
+     * @param fileIds
+     * @param accountId
+     * @return
+     */
+    List<AccountFileDO> checkFileIdLegal(List<Long> fileIds, Long accountId);
 }
